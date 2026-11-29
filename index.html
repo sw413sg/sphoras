@@ -298,7 +298,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
     <header class="app-header">
         <div class="header-row">
             <div>
-                <h1><span class="sp">SP</span><span class="acman">ACMAN</span><span class="app-version">v. 1.7.14</span></h1>
+                <h1><span class="sp">SP</span><span class="acman">ACMAN</span><span class="app-version">v. 1.7.15</span></h1>
                 <div class="header-subtitle">Control horario</div>
             </div>
             <button class="gear-btn" onclick="openSt()">⚙</button>
@@ -611,13 +611,13 @@ function sacInfo(y,sem){let{best,bm,src}=sacMejor(y,sem);
 function sacBk(a,r){const de=a.src==='man'?'cargado en Ajustes':a.src==='act'?`${MN[a.bm-1]}, con el sueldo actual`:MN[a.bm-1];
     return`<div class="bk-section">Aguinaldo ${a.sem===1?'1er':'2do'} semestre ${a.y}</div><div class="bk-row"><span class="bk-label">Mejor sueldo bruto (${de})</span><span class="bk-value">${f$(a.best)}</span></div><div class="bk-row"><span class="bk-label">Aguinaldo 50%</span><span class="bk-value">${f$(a.bruto)}</span></div><div class="bk-row"><span class="bk-label">Jubilación 11%</span><span class="bk-value red">-${f$(a.dJ)}</span></div><div class="bk-row"><span class="bk-label">PAMI 3%</span><span class="bk-value red">-${f$(a.dP)}</span></div><div class="bk-row"><span class="bk-label">Obra Social 3%</span><span class="bk-value red">-${f$(a.dO)}</span></div><div class="bk-row"><span class="bk-label">Sindical 2.5%</span><span class="bk-value red">-${f$(a.dS)}</span></div><div class="bk-row"><span class="bk-label">Aguinaldo neto</span><span class="bk-value green">${f$(a.neto)}</span></div><div class="bk-row divider"><span class="bk-label" style="font-weight:700;color:var(--text)">TOTAL (sueldo + aguinaldo)</span><span class="bk-value green" style="font-size:16px">${f$(r.neto+a.neto)}</span></div>`}
 /* PREMIO DE PRODUCTIVO (estimado)
-   Un básico de bolsillo (básico menos los mismos aportes del sueldo), cobrado
-   mitad con el estimado de enero y mitad con el de febrero. Usa el básico
-   anotado para ese mes de cobro (S.salH) o, si no hay, el actual. */
-function prmInfo(pm,y){const h=S.salH&&S.salH[ymK(y,pm)],bas=(h&&h.basico>0?h.basico:S.basico)||0;
-    const dJ=bas*.11,dP=bas*.03,dO=bas*.03,dS=bas*.025,tD=dJ+dP+dO+dS,bol=bas-tD;
-    return{y,pm,bas,dJ,dP,dO,dS,tD,bol,neto:bol/2}}
-function prmBk(a){return`<div class="bk-section">Premio de productivo (estimado)</div><div class="bk-row"><span class="bk-label">Básico</span><span class="bk-value">${f$(a.bas)}</span></div><div class="bk-row"><span class="bk-label">Aportes 19.5%</span><span class="bk-value red">-${f$(a.tD)}</span></div><div class="bk-row"><span class="bk-label">Básico de bolsillo</span><span class="bk-value">${f$(a.bol)}</span></div><div class="bk-row"><span class="bk-label">Mitad de ${a.pm===1?'enero':'febrero'} (50%)</span><span class="bk-value green">${f$(a.neto)}</span></div>`}
+   Un sueldo de bolsillo sin descuentos: básico + no remunerativos, cobrado
+   mitad con el estimado de enero y mitad con el de febrero.
+   Usa el sueldo anotado para ese mes de cobro (S.salH) o, si no hay, el actual. */
+function prmInfo(pm,y){const h=S.salH&&S.salH[ymK(y,pm)],o=h&&h.basico>0?{...S,...h}:S;
+    const bas=o.basico||0,nr=(o.nr1on?o.nr1||0:0)+(o.nr2on?o.nr2||0:0)+(o.nr3on?o.nr3||0:0),bol=bas+nr;
+    return{y,pm,bas,nr,bol,neto:bol/2}}
+function prmBk(a){return`<div class="bk-section">Premio de productivo (estimado)</div><div class="bk-row"><span class="bk-label">Básico</span><span class="bk-value">${f$(a.bas)}</span></div>${a.nr>0?`<div class="bk-row"><span class="bk-label">No remunerativos</span><span class="bk-value">${f$(a.nr)}</span></div>`:''}<div class="bk-row"><span class="bk-label">Sueldo de bolsillo (sin descuentos)</span><span class="bk-value">${f$(a.bol)}</span></div><div class="bk-row"><span class="bk-label">Mitad de ${a.pm===1?'enero':'febrero'} (50%)</span><span class="bk-value green">${f$(a.neto)}</span></div>`}
 function sacTg(){const w=document.getElementById('sacW'),b=document.getElementById('ebsacW'),o=!w.classList.contains('visible');w.classList.toggle('visible',o);b.textContent=o?'Cerrar':'Configurar'}
 function rSac(){const z=document.getElementById('sacZ');if(!z)return;const y=new Date().getFullYear();
     z.innerHTML='<div class="rate-note" style="margin:0">Si sabés cuál fue tu sueldo bruto más alto del semestre, cargalo acá. La app usa el mayor entre este y el que fue anotando cada mes. Se reinicia solo al empezar el año.</div>'+
