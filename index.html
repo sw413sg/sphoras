@@ -687,14 +687,14 @@ function ganOff(){return S.ganFin?1:0}/* 1 = el estimado de un mes se deposita a
 function ganInfo(q,qy){if(!S.ganOn)return null;
     const i=pagoIx(q,qy)-ganOff(),y=Math.floor(i/12),M=i%12+1,R=S.ganReal||{},pat=S.ganPat?1.22:1;
     const hi=parseInt(S.ganHijos)||0,hx=parseInt(S.ganHijosInc)||0,mon=k=>parseFloat(S[k])||0;
-    const d={mni:0,esp:0,cony:0,hijo:0,esc:Array(8).fill(0)};let brA=0,apA=0,prev=0,o=null,reales=0,proy=false,G=0;
+    const d={mni:0,esp:0,cony:0,hijo:0,esc:Array(8).fill(0)};let brA=0,apA=0,prev=0,o=null,reales=0,proy=false,G=0,X=0,lm=0,lG=0;const xs=[];
     for(let m=1;m<=M;m++){const t=ganTab(y,m);proy=proy||t.proy;
         ['mni','esp','cony','hijo'].forEach(k=>d[k]+=t[k]/12);t.esc.forEach((v,j)=>d.esc[j]+=v/12);
         const g=ganMes(y,m);brA+=g.br;apA+=g.ap;
         const pers=(d.mni+d.esp+(S.ganCony?d.cony:0)+(hi+2*hx)*d.hijo)*pat;
         const alq=Math.min(mon('ganAlq')*.4*m,d.mni),dom=Math.min(mon('ganDom')*m,d.mni),otr=mon('ganOtr')*m;
         const pre=Math.min(mon('ganPre')*m,Math.max(0,brA-apA-alq-dom-otr)*.05),sir=alq+dom+otr+pre;
-        const base=brA-apA-pers-sir,imF=x=>ganEsc(Math.max(0,base+x),d.esc);
+        G+=X;const base=brA-apA-pers-sir,imF=x=>ganEsc(Math.max(0,base+x),d.esc);
         let imp=imF(G),est=Math.min(imp-prev,g.br*.35);
         const rk=ymK(y,m),real=R[rk]!==undefined&&R[rk]!==''?parseFloat(R[rk]):NaN,usa=isNaN(real)?est:real;
         /* Con la retención real del recibo, la app deduce cuánto bruto le falta
@@ -702,7 +702,9 @@ function ganInfo(q,qy){if(!S.ganOn)return null;
            acumulado dé lo mismo que el del empleador, y lo arrastra a los meses
            siguientes. */
         if(!isNaN(real)&&prev+real>0){const obj=prev+real;let lo=-brA,hi=brA*3;
-            if(imF(hi)>=obj){for(let n=0;n<60;n++){const md=(lo+hi)/2;if(imF(md)<obj)lo=md;else hi=md}G=hi;imp=obj}}
+            if(imF(hi)>=obj){for(let n=0;n<60;n++){const md=(lo+hi)/2;if(imF(md)<obj)lo=md;else hi=md}G=hi;imp=obj;
+                /* cuánto bruto de más por mes usa el empleador: mediana entre recibos */
+                if(lm){xs.push((G-lG)/(m-lm));const v=[...xs].sort((a,b)=>a-b);X=v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2}lm=m;lG=G}}
         const gni=Math.max(0,base+G);
         if(!isNaN(real)&&m<M)reales++;
         if(m===M)o={y,M,brA,apA,pers,sir,gni,imp,prev,est,real,ret:usa,reales,proy,pat:pat>1,G};
@@ -729,7 +731,7 @@ function rGan(){const z=document.getElementById('ganZ');if(!z)return;
     mf('sGanAlq','Alquiler de vivienda','Por mes · se deduce el 40%',S.ganAlq)+mf('sGanDom','Servicio doméstico','Por mes · sueldo y aportes',S.ganDom)+
     mf('sGanPre','Prepaga','Por mes · hasta el 5% de la ganancia',S.ganPre)+mf('sGanOtr','Otras deducciones','Por mes · seguros, intereses, donaciones…',S.ganOtr)+
     mf('sGanAct','Actualización de ARCA','% por semestre, para semestres sin tabla cargada',S.ganAct,'%');
-    h+=`<div class="cfg-label" style="margin-top:16px">Lo que te retuvieron</div><div class="rate-note" style="margin:4px 0 0">Copiá el renglón "Retención ganancias" de cada recibo, en el mes de la fecha de pago. Si te devolvieron, ponelo con signo menos. Vacío = la app lo estima.</div>`;
+    h+=`<div class="cfg-label" style="margin-top:16px">Lo que te retuvieron</div><div class="rate-note" style="margin:4px 0 0">Copiá el renglón "Retención ganancias" de cada recibo, en el mes de la fecha de pago. Va en positivo aunque el recibo lo muestre con "-" (así figuran todos los descuentos); solo si fue un reintegro ponelo negativo. Vacío = la app lo estima. Con 2 o más meses, la app aprende cómo calcula tu empleador.</div>`;
     for(let i=y0*12;i<=c;i++){const y=Math.floor(i/12),m=i%12+1,k=ymK(y,m),v=R[k],ai=i+off,g=S.ganOn?ganInfo(ai%12+1,Math.floor(ai/12)):null;
         h+=`<div class="sac-row"><div class="cfg-sub">${MN[m-1]} ${y}${off?` (estimado de ${MN[ai%12].toLowerCase()})`:''}${g?` · la app estima ${f$(g.est)}`:''}</div><div class="money-field"><span class="mf-pre">$</span><input type="number" id="sGanR${i}" data-k="${k}" step="1" placeholder="${g?Math.round(g.est):''}" value="${v!==undefined?v:''}"></div></div>`}
     z.innerHTML=h}
