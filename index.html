@@ -298,7 +298,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
     <header class="app-header">
         <div class="header-row">
             <div>
-                <h1><span class="sp">SP</span><span class="acman">ACMAN</span><span class="app-version">v. 1.7.24</span></h1>
+                <h1><span class="sp">SP</span><span class="acman">ACMAN</span><span class="app-version">v. 1.7.25</span></h1>
                 <div class="header-subtitle">Control horario</div>
             </div>
             <button class="gear-btn" onclick="openSt()">⚙</button>
@@ -478,6 +478,14 @@ function calcNoc(ent,sal,com){
     const t=v=>{const[a,b]=v.split(':').map(Number);return a+(b||0)/60};
     let st=t(ent),en=t(sal);if(isNaN(st)||isNaN(en))return 0;if(en<=st)en+=24;
     return Math.round(nocOv(st,en)*100)/100}
+/* Día 15 (corte): las horas nocturnas hasta las 24 h van al período que
+   cierra ese día y las de después de medianoche al siguiente. Antes se
+   contaban enteras en los dos períodos (recibo de nov. 2026: 49 h, no 50). */
+function nocDia(e,k,pm){const n=calcNoc(e.entrada,e.salida,entryCom(e));if(!e.is15||!n)return n;
+    const mm=+k.split('-')[1],norm=m=>(m-1)%12+1,t=v=>{const[a,b]=v.split(':').map(Number);return a+(b||0)/60};
+    let st=t(e.entrada),en=t(e.salida);if(en<=st)en+=24;
+    const antes=Math.round(nocOv(st,Math.min(en,24))*100)/100;
+    return norm(pm)===norm(mm+1)?antes:Math.round((n-antes)*100)/100}
 const NOC_PCT=13.33;
 function nocR(){return NOC_PCT/100}
 
@@ -565,7 +573,7 @@ function cL(pm,y){const keys=lK(pm,y),idx=pmIdx(pm,y);let h=0,e50=0,e100=0,dias=
     keys.forEach(k=>{const e=D[k];if(!e||seen.has(k))return;
         if(e.tipo==='enf'){if(latePeriodIndex(e,k)===idx){sickDays++;seen.add(k)}return}
         const v=getEntryForPeriod(e,k,pm);if(!v||v.h+v.e50+v.e100===0)return;
-        seen.add(k);h+=v.h;e50+=v.e50;e100+=v.e100;dias++;noc+=calcNoc(e.entrada,e.salida,entryCom(e));if(v.h+v.e50+v.e100>=11)almD++;
+        seen.add(k);h+=v.h;e50+=v.e50;e100+=v.e100;dias++;noc+=nocDia(e,k,pm);if(v.h+v.e50+v.e100>=11)almD++;
         const late=lateInfo(e);if(late.minutes&&latePeriodIndex(e,k)===idx){lateDays++;lateTotalMinutes+=late.minutes;lateDeduction+=late.amount}});
     noc=Math.round(noc*100)/100;return{h,e50,e100,dias,noc,almD,lateDays,lateTotalMinutes,lateDeduction,sickDays}}
 function calcPM0(pm,y){
@@ -679,24 +687,31 @@ function ganOff(){return S.ganFin?1:0}/* 1 = el estimado de un mes se deposita a
 function ganInfo(q,qy){if(!S.ganOn)return null;
     const i=pagoIx(q,qy)-ganOff(),y=Math.floor(i/12),M=i%12+1,R=S.ganReal||{},pat=S.ganPat?1.22:1;
     const hi=parseInt(S.ganHijos)||0,hx=parseInt(S.ganHijosInc)||0,mon=k=>parseFloat(S[k])||0;
-    const d={mni:0,esp:0,cony:0,hijo:0,esc:Array(8).fill(0)};let brA=0,apA=0,prev=0,o=null,reales=0,proy=false;
+    const d={mni:0,esp:0,cony:0,hijo:0,esc:Array(8).fill(0)};let brA=0,apA=0,prev=0,o=null,reales=0,proy=false,G=0;
     for(let m=1;m<=M;m++){const t=ganTab(y,m);proy=proy||t.proy;
         ['mni','esp','cony','hijo'].forEach(k=>d[k]+=t[k]/12);t.esc.forEach((v,j)=>d.esc[j]+=v/12);
         const g=ganMes(y,m);brA+=g.br;apA+=g.ap;
         const pers=(d.mni+d.esp+(S.ganCony?d.cony:0)+(hi+2*hx)*d.hijo)*pat;
         const alq=Math.min(mon('ganAlq')*.4*m,d.mni),dom=Math.min(mon('ganDom')*m,d.mni),otr=mon('ganOtr')*m;
         const pre=Math.min(mon('ganPre')*m,Math.max(0,brA-apA-alq-dom-otr)*.05),sir=alq+dom+otr+pre;
-        const gni=Math.max(0,brA-apA-pers-sir),imp=ganEsc(gni,d.esc);
-        let est=Math.min(imp-prev,g.br*.35);
+        const base=brA-apA-pers-sir,imF=x=>ganEsc(Math.max(0,base+x),d.esc);
+        let imp=imF(G),est=Math.min(imp-prev,g.br*.35);
         const rk=ymK(y,m),real=R[rk]!==undefined&&R[rk]!==''?parseFloat(R[rk]):NaN,usa=isNaN(real)?est:real;
+        /* Con la retención real del recibo, la app deduce cuánto bruto le falta
+           (meses sin horas cargadas, plus vacacional, etc.) para que el impuesto
+           acumulado dé lo mismo que el del empleador, y lo arrastra a los meses
+           siguientes. */
+        if(!isNaN(real)&&prev+real>0){const obj=prev+real;let lo=-brA,hi=brA*3;
+            if(imF(hi)>=obj){for(let n=0;n<60;n++){const md=(lo+hi)/2;if(imF(md)<obj)lo=md;else hi=md}G=hi;imp=obj}}
+        const gni=Math.max(0,base+G);
         if(!isNaN(real)&&m<M)reales++;
-        if(m===M)o={y,M,brA,apA,pers,sir,gni,imp,prev,est,real,ret:usa,reales,proy,pat:pat>1};
+        if(m===M)o={y,M,brA,apA,pers,sir,gni,imp,prev,est,real,ret:usa,reales,proy,pat:pat>1,G};
         prev+=usa}
     return o}
 function ganBk(a,base){const row=(l,v,c)=>`<div class="bk-row"><span class="bk-label">${l}</span><span class="bk-value${c?' '+c:''}">${v}</span></div>`;
     return`<div class="bk-section">Impuesto a las ganancias · enero a ${MN[a.M-1].toLowerCase()} ${a.y}</div>`+
     row('Bruto acumulado (sueldos, aguinaldo, premio)',f$(a.brA))+row('Aportes acumulados','-'+f$(a.apA),'red')+
-    row(`Deducciones personales${a.pat?' (+22% patagónica)':''}`,'-'+f$(a.pers),'red')+(a.sir>0?row('Deducciones de SIRADIG','-'+f$(a.sir),'red'):'')+
+    row(`Deducciones personales${a.pat?' (+22% patagónica)':''}`,'-'+f$(a.pers),'red')+(a.sir>0?row('Deducciones de SIRADIG','-'+f$(a.sir),'red'):'')+(Math.abs(a.G)>1?row('Ajuste según tus recibos',(a.G<0?'-':'+')+f$(Math.abs(a.G))):'')+
     row('Ganancia neta sujeta',f$(a.gni))+row('Impuesto acumulado (escala art. 94)',f$(a.imp))+(a.M>1?row(`Retenido de enero a ${MN[a.M-2].toLowerCase()}${a.reales?` (${a.reales} mes${a.reales===1?'':'es'} de tu recibo)`:''}`,'-'+f$(a.prev),'red'):'')+
     (isNaN(a.real)?'':row('Calculado por la app',f$(a.est)))+
     row(a.ret<0?'Reintegro de Ganancias':isNaN(a.real)?'Retención del mes (estimada)':'Retención del mes (de tu recibo)',a.ret<0?'+'+f$(-a.ret):'-'+f$(a.ret),a.ret<0?'green':'red')+
