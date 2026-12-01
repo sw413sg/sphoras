@@ -298,7 +298,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
     <header class="app-header">
         <div class="header-row">
             <div>
-                <h1><span class="sp">SP</span><span class="acman">ACMAN</span><span class="app-version">v. 1.7.23</span></h1>
+                <h1><span class="sp">SP</span><span class="acman">ACMAN</span><span class="app-version">v. 1.7.24</span></h1>
                 <div class="header-subtitle">Control horario</div>
             </div>
             <button class="gear-btn" onclick="openSt()">⚙</button>
@@ -643,7 +643,7 @@ function prmBk(a){return`<div class="bk-section">Premio de productividad (estima
    la paritaria (18% + 2% = 20%); entre años se encadenan. El sueldo de un mes
    cerrado = sueldo de Ajustes × F(mes) / F(actual), básico y no remunerativos
    por igual (incidencia en todos los rubros). En el estimado se ve con el
-   sueldo actual y la diferencia como "Estimativo antes del ajuste paritario".
+   sueldo actual y la diferencia como "Ajuste de paritaria viejo".
    Paritaria 2026: 25% no remunerativo, 18% desde mayo (retroactivo pagado en
    junio), +2% julio, +2,5% agosto, +2,5% septiembre. Enero a abril sin ajuste. */
 const PARITARIA=[{k:'2026-05',p:18},{k:'2026-07',p:2},{k:'2026-08',p:2.5},{k:'2026-09',p:2.5}];
@@ -778,7 +778,7 @@ function rLS(){const ct=document.getElementById('lSS');if(!S.showLiqSummary){ct.
 function totH(r,sac,prm,g,adj){adj=adj||0;const it=(l,v)=>`<div class="money-item full"><div class="money-label">${l}</div><div class="money-value">${v}</div></div>`;
     if(!sac&&!prm&&!g&&!adj)return`<div class="money-total"><div class="money-label">Neto estimado</div><div class="money-value">${f$(r.neto)}</div></div>`;
     let h=it('Sueldo',f$(r.neto)),t=r.neto;
-    if(adj){h+=`<div class="money-item full late-discount"><div class="money-label">Estimativo antes del ajuste paritario</div><div class="money-value red">-${f$(adj)}</div></div>`;t-=adj}
+    if(adj){h+=`<div class="money-item full late-discount"><div class="money-label">Ajuste de paritaria viejo</div><div class="money-value red">-${f$(adj)}</div></div>`;t-=adj}
     if(prm){h+=it('Premio de productividad (estimado)',f$(prm.neto));t+=prm.neto}
     if(sac){h+=it('Aguinaldo',f$(sac.neto));t+=sac.neto}
     if(g){h+=`<div class="money-item full late-discount"><div class="money-label">${g.ret<0?'Reintegro de Ganancias':'Ganancias'+(isNaN(g.real)?' (estimado)':' (de tu recibo)')}</div><div class="money-value ${g.ret<0?'':'red'}">${g.ret<0?'+':'-'}${f$(Math.abs(g.ret))}</div></div>`;t-=g.ret}
