@@ -703,11 +703,11 @@ function ganInfo(q,qy){if(!S.ganOn)return null;
            siguientes. */
         if(!isNaN(real)&&prev+real>0){const obj=prev+real;let lo=-brA,hi=brA*3;
             if(imF(hi)>=obj){for(let n=0;n<60;n++){const md=(lo+hi)/2;if(imF(md)<obj)lo=md;else hi=md}G=hi;imp=obj;
-                /* cuánto bruto de más por mes usa el empleador: mediana entre recibos */
-                if(lm){xs.push((G-lG)/(m-lm));const v=[...xs].sort((a,b)=>a-b);X=v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2}lm=m;lG=G}}
+                /* cuánto bruto de más por mes usa el empleador: mediana de los últimos 3 tramos entre recibos */
+                if(lm){xs.push((G-lG)/(m-lm));const v=xs.slice(-3).sort((a,b)=>a-b);X=v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2}lm=m;lG=G}}
         const gni=Math.max(0,base+G);
         if(!isNaN(real)&&m<M)reales++;
-        if(m===M)o={y,M,brA,apA,pers,sir,gni,imp,prev,est,real,ret:usa,reales,proy,pat:pat>1,G};
+        if(m===M)o={y,M,brA,apA,pers,sir,gni,imp,prev,est,real,ret:usa,reales,proy,pat:pat>1,G,X};
         prev+=usa}
     return o}
 function ganBk(a,base){const row=(l,v,c)=>`<div class="bk-row"><span class="bk-label">${l}</span><span class="bk-value${c?' '+c:''}">${v}</span></div>`;
