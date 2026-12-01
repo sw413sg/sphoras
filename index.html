@@ -666,7 +666,7 @@ function shLee(){const z=document.getElementById('shZ');if(!z||!z.firstChild)ret
    iguales por mes: cada mes de cobro cerrado entre los dos queda con su
    proporcional (registro propio en S.salH, que se puede corregir a mano).
    Los meses anteriores al recibo quedan con el sueldo del recibo. */
-function refCalc(){const R=S.salRef||{},iA=R.k?kIx(R.k):NaN,c=pagoActIx(),iB=c-1,now=salNow();
+function refCalc(){const R=S.salRef||{},iA=R.k?kIx(R.k):NaN,c=pagoActIx(),iB=R.h?Math.min(kIx(R.h),c-1):c-1,now=salNow();
     if(isNaN(iA)||!(R.b>0)||iA>=iB)return 0;
     const nB=[1,2,3].reduce((t,x)=>t+(now['nr'+x+'on']?now['nr'+x]||0:0),0),nA=parseFloat(R.n)||0;
     S.salH=S.salH||{};let n=0;const desde=Math.min(iA,shMeses()[0]);
@@ -674,16 +674,16 @@ function refCalc(){const R=S.salRef||{},iA=R.k?kIx(R.k):NaN,c=pagoActIx(),iB=c-1
         o.basico=Math.round((R.b+(now.basico-R.b)*f)*100)/100;
         const nt=nA+(nB-nA)*f;[1,2,3].forEach(x=>{if(now['nr'+x+'on']){o['nr'+x+'on']=true;o['nr'+x]=Math.round((nB>0?nt*(now['nr'+x]||0)/nB:0)*100)/100}else o['nr'+x+'on']=false});
         S.salH[ixK(i)]=o;n++}
-    S.salH[ixK(iB)]={...now,...(S.salH[ixK(iB)]||{}),basico:now.basico};return n}
+    for(let i=iB;i<c;i++){S.salH[ixK(i)]={...now};n++}return n}
 function rRef(){const z=document.getElementById('aumZ');if(!z)return;const c=pagoActIx(),R=S.salRef||{};
     let ops='<option value="">Mes…</option>';for(let i=c-25;i<c-1;i++)ops+=`<option value="${ixK(i)}"${ixK(i)===R.k?' selected':''}>${MN[i%12]} ${Math.floor(i/12)}</option>`;
     z.innerHTML='<div class="cfg-label" style="margin-top:16px">Desde un recibo anterior</div><div class="rate-note" style="margin:4px 0 0">¿No sabés el sueldo de cada mes? Cargá un recibo viejo (el mes en que lo cobraste, el básico y el total de no remunerativos). La app reparte la diferencia con tu sueldo actual en partes iguales por mes.</div>'+
     `<div class="sac-row"><div class="cfg-sub">Mes en que lo cobraste</div><select id="refK" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-xs);padding:13px 8px;font-family:var(--mono);font-size:14px">${ops}</select></div>`+
     `<div class="sac-row"><div class="cfg-sub">Básico</div><div class="money-field"><span class="mf-pre">$</span><input type="number" id="refB" min="0" step="0.01" placeholder="0" value="${R.b||''}"></div></div>`+
     `<div class="sac-row"><div class="cfg-sub">No remunerativos (total)</div><div class="money-field"><span class="mf-pre">$</span><input type="number" id="refN" min="0" step="0.01" placeholder="0" value="${R.n||''}"></div></div>`+
-    '<button type="button" class="cp-init" style="margin-top:10px" onclick="refGo()">Repartir hasta hoy</button>'}
+    (()=>{let o='<option value="">El último mes cobrado</option>';for(let i=c-24;i<c-1;i++)o+=`<option value="${ixK(i)}"${ixK(i)===R.h?' selected':''}>${MN[i%12]} ${Math.floor(i/12)}</option>`;return`<div class="sac-row"><div class="cfg-sub">Cobrás el sueldo actual desde</div><select id="refH" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-xs);padding:13px 8px;font-family:var(--mono);font-size:14px">${o}</select></div>`})()+'<button type="button" class="cp-init" style="margin-top:10px" onclick="refGo()">Repartir</button>'}
 function refLee(){const k=document.getElementById('refK');if(!k)return;
-    S.salRef={k:k.value,b:parseFloat(document.getElementById('refB').value)||0,n:parseFloat(document.getElementById('refN').value)||0}}
+    S.salRef={k:k.value,h:(document.getElementById('refH')||{}).value||'',b:parseFloat(document.getElementById('refB').value)||0,n:parseFloat(document.getElementById('refN').value)||0}}
 function refGo(){refLee();const n=refCalc();if(!n){toast('Completá el mes y el básico del recibo');return}ss();rSh();rRef();rGan();uR();rC();toast(`Recalculados ${n} meses`)}
 /* IMPUESTO A LAS GANANCIAS (4ta categoría, estimado)
    Opcional (S.ganOn). Se calcula como en el recibo: acumulado de enero al mes
@@ -703,13 +703,14 @@ function ganTab(y,m){const s=y*2+(m<=6?0:1),ks=Object.keys(GAN_T).map(k=>{const[
     let k=ks[0];ks.forEach(v=>{if(v<=s)k=v});const t=GAN_T[Math.floor(k/2)+'-'+(k%2+1)],n=Math.max(0,s-k),f=Math.pow(1+(parseFloat(S.ganAct)||0)/100,n);
     return{mni:t.mni*f,esp:t.esp*f,cony:t.cony*f,hijo:t.hijo*f,esc:t.esc.map(v=>v*f),proy:n>0}}
 function ganEsc(x,lim){let t=0,p=0;GAN_AL.forEach((al,j)=>{const hi=j<lim.length?lim[j]:Infinity;if(x>p)t+=(Math.min(x,hi)-p)*al/100;p=hi});return t}
-function ganMes(y,m){/* bruto y aportes cobrados en ese mes de cobro */
-    const r=calcPM(m,y);let br=r.neto+r.tD,ap=r.tD;
+function ganMes(y,m){/* bruto y aportes depositados en el mes fiscal y-m */
+    const ai=y*12+m-1+ganOff(),r=calcPM(ai%12+1,Math.floor(ai/12));let br=r.neto+r.tD,ap=r.tD;
     if(m===6||m===12){const a=sacInfo(y,m===6?1:2);br+=a.bruto;ap+=a.tD}
     if((m===1||m===2)&&S.basico>0)br+=prmInfo(m,y).neto;
     return{br,ap}}
+function ganOff(){return S.ganFin?1:0}/* 1 = el estimado de un mes se deposita a fin del mes anterior */
 function ganInfo(q,qy){if(!S.ganOn)return null;
-    const i=pagoIx(q,qy),y=Math.floor(i/12),M=i%12+1,R=S.ganReal||{},pat=S.ganPat?1.22:1;
+    const i=pagoIx(q,qy)-ganOff(),y=Math.floor(i/12),M=i%12+1,R=S.ganReal||{},pat=S.ganPat?1.22:1;
     const hi=parseInt(S.ganHijos)||0,hx=parseInt(S.ganHijosInc)||0,mon=k=>parseFloat(S[k])||0;
     const d={mni:0,esp:0,cony:0,hijo:0,esc:Array(8).fill(0)};let brA=0,apA=0,prev=0,o=null,reales=0,proy=false;
     for(let m=1;m<=M;m++){const t=ganTab(y,m);proy=proy||t.proy;
@@ -736,24 +737,24 @@ function ganBk(a,base){const row=(l,v,c)=>`<div class="bk-row"><span class="bk-l
     `<div class="bk-row divider"><span class="bk-label" style="font-weight:700;color:var(--text)">TOTAL (después de Ganancias)</span><span class="bk-value green" style="font-size:16px">${f$(base-a.ret)}</span></div>`}
 function ganTg(){const w=document.getElementById('ganW'),b=document.getElementById('ebganW'),o=!w.classList.contains('visible');w.classList.toggle('visible',o);b.textContent=o?'Cerrar':'Configurar'}
 function rGan(){const z=document.getElementById('ganZ');if(!z)return;
-    const c=pagoActIx(),y0=Math.floor((c-1)/12),R=S.ganReal||{};
+    const off=ganOff(),c=pagoActIx()-off,y0=Math.floor((c-1)/12),R=S.ganReal||{};
     const mf=(id,l,sub,v,suf)=>`<div class="sac-row"><div class="cfg-label">${l}</div>${sub?`<div class="cfg-sub">${sub}</div>`:''}<div class="money-field">${suf?'':'<span class="mf-pre">$</span>'}<input type="number" id="${id}" min="0" step="${suf?'0.1':'1'}" placeholder="0" value="${v||''}">${suf?`<span class="mf-suf">${suf}</span>`:''}</div></div>`;
     const tg=(id,l,sub,on)=>`<div class="cfg-head" style="margin-top:12px"><div><div class="cfg-label">${l}</div>${sub?`<div class="cfg-sub">${sub}</div>`:''}</div><div class="toggle-switch${on?' on':''}" id="${id}" onclick="tgS(this)"></div></div>`;
     const st=(id,l,v)=>`<div class="cfg-head" style="margin-top:12px"><div class="cfg-label">${l}</div><div class="mini-stepper"><button type="button" onclick="stA('${id}',-1)">−</button><input type="number" id="${id}" value="${v||0}" readonly><button type="button" onclick="stA('${id}',1)">+</button></div></div>`;
     let h='<div class="rate-note" style="margin:0">Los mismos datos que declarás en SIRADIG (F.572). Los montos son por mes. Las tablas de ARCA de 2026 ya vienen cargadas.</div>'+
     tg('tGanCo','Cónyuge a cargo','',S.ganCony)+st('sGanHi','Hijos a cargo',S.ganHijos)+st('sGanHx','Hijos con discapacidad',S.ganHijosInc)+
-    tg('tGanPa','Zona patagónica','+22% en deducciones personales',S.ganPat)+
+    tg('tGanPa','Zona patagónica','+22% en deducciones personales',S.ganPat)+tg('tGanFi','Cobro a fin del mes anterior','Ej.: el estimado de noviembre se deposita el 31/10',S.ganFin)+
     mf('sGanAlq','Alquiler de vivienda','Por mes · se deduce el 40%',S.ganAlq)+mf('sGanDom','Servicio doméstico','Por mes · sueldo y aportes',S.ganDom)+
     mf('sGanPre','Prepaga','Por mes · hasta el 5% de la ganancia',S.ganPre)+mf('sGanOtr','Otras deducciones','Por mes · seguros, intereses, donaciones…',S.ganOtr)+
     mf('sGanAct','Actualización de ARCA','% por semestre, para semestres sin tabla cargada',S.ganAct,'%');
-    h+=`<div class="cfg-label" style="margin-top:16px">Lo que te retuvieron</div><div class="rate-note" style="margin:4px 0 0">Copiá el renglón "Impuesto a las ganancias" de cada recibo. Si te devolvieron, ponelo con signo menos. Vacío = la app lo estima.</div>`;
-    for(let i=y0*12;i<=c;i++){const y=Math.floor(i/12),m=i%12+1,k=ymK(y,m),v=R[k],g=S.ganOn?ganInfo(m,y):null;
-        h+=`<div class="sac-row"><div class="cfg-sub">${MN[m-1]} ${y}${g?` · la app estima ${f$(g.est)}`:''}</div><div class="money-field"><span class="mf-pre">$</span><input type="number" id="sGanR${i}" data-k="${k}" step="1" placeholder="${g?Math.round(g.est):''}" value="${v!==undefined?v:''}"></div></div>`}
+    h+=`<div class="cfg-label" style="margin-top:16px">Lo que te retuvieron</div><div class="rate-note" style="margin:4px 0 0">Copiá el renglón "Retención ganancias" de cada recibo, en el mes de la fecha de pago. Si te devolvieron, ponelo con signo menos. Vacío = la app lo estima.</div>`;
+    for(let i=y0*12;i<=c;i++){const y=Math.floor(i/12),m=i%12+1,k=ymK(y,m),v=R[k],ai=i+off,g=S.ganOn?ganInfo(ai%12+1,Math.floor(ai/12)):null;
+        h+=`<div class="sac-row"><div class="cfg-sub">${MN[m-1]} ${y}${off?` (estimado de ${MN[ai%12].toLowerCase()})`:''}${g?` · la app estima ${f$(g.est)}`:''}</div><div class="money-field"><span class="mf-pre">$</span><input type="number" id="sGanR${i}" data-k="${k}" step="1" placeholder="${g?Math.round(g.est):''}" value="${v!==undefined?v:''}"></div></div>`}
     z.innerHTML=h}
 function ganLee(){const t=document.getElementById('tGan');if(!t)return;S.ganOn=t.classList.contains('on');
     const z=document.getElementById('ganZ');if(!z||!z.firstChild)return;
     const on=id=>{const e=document.getElementById(id);return e?e.classList.contains('on'):false},num=id=>{const e=document.getElementById(id);return e?parseFloat(e.value)||0:0};
-    S.ganCony=on('tGanCo');S.ganPat=on('tGanPa');S.ganHijos=num('sGanHi');S.ganHijosInc=num('sGanHx');
+    S.ganCony=on('tGanCo');S.ganPat=on('tGanPa');S.ganFin=on('tGanFi');S.ganHijos=num('sGanHi');S.ganHijosInc=num('sGanHx');
     S.ganAlq=num('sGanAlq');S.ganDom=num('sGanDom');S.ganPre=num('sGanPre');S.ganOtr=num('sGanOtr');S.ganAct=num('sGanAct');
     S.ganReal=S.ganReal||{};z.querySelectorAll('input[data-k]').forEach(e=>{const v=parseFloat(e.value);if(e.value!==''&&!isNaN(v))S.ganReal[e.dataset.k]=v;else delete S.ganReal[e.dataset.k]})}
 function sacTg(){const w=document.getElementById('sacW'),b=document.getElementById('ebsacW'),o=!w.classList.contains('visible');w.classList.toggle('visible',o);b.textContent=o?'Cerrar':'Configurar'}
