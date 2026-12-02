@@ -298,7 +298,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
     <header class="app-header">
         <div class="header-row">
             <div>
-                <h1><span class="sp">SP</span><span class="acman">ACMAN</span><span class="app-version">v. 1.7.26</span></h1>
+                <h1><span class="sp">SP</span><span class="acman">ACMAN</span><span class="app-version">v. 1.7.28</span></h1>
                 <div class="header-subtitle">Control horario</div>
             </div>
             <button class="gear-btn" onclick="openSt()">⚙</button>
@@ -377,7 +377,7 @@ function ld(){
     if(CLOUD)return cloudGet().then(j=>{D=j.data});
     try{const x=localStorage.getItem('mishoras_data');if(x)D=JSON.parse(x)}catch(e){D={}}}
 function ls(){
-    if(CLOUD)return cloudGet().then(j=>{S={...S,...j.settings}});
+    if(CLOUD)return cloudGet().then(j=>{const{cobros,...st}=j.settings;S={...S,...st}});
     try{const x=localStorage.getItem('mishoras_settings');if(x)S={...S,...JSON.parse(x)}}catch(e){}}
 function sd(){
     if(CLOUD){if(cloudReady)cloudPut();return}
@@ -387,12 +387,24 @@ function ss(){
     try{localStorage.setItem('mishoras_settings',JSON.stringify(S))}catch(e){}}
 function cloudPut(){cloudQ=cloudQ.then(cloudSend,cloudSend)}
 function cloudSend(){
-    const body=JSON.stringify({data:D,settings:S});
+    const body=JSON.stringify({data:D,settings:{...S,cobros:cobrosPanel()}});
     return fetch('/api/horas',{method:'PUT',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body}).then(r=>{
         if(!r.ok)throw new Error(String(r.status));
         const b=document.getElementById('cloudErr');if(b)b.remove();
     }).catch(()=>{cloudBanner('No se pudo guardar. Lo que ves no se borró, pero no llegó a la nube.')});
 }
+/* Lo que la app estima cobrar en cada mes de cobro, del mes pasado a 6 meses
+   adelante: el mismo "Total estimado" de la pantalla (sueldo, aguinaldo,
+   premio, menos Ganancias). Va en settings.cobros para que el panel muestre
+   el mismo número sin repetir la cuenta; la app no lo lee. */
+function cobrosPanel(){const o={};
+    try{const t=new Date(),b=t.getFullYear()*12+t.getMonth();
+        for(let i=b-1;i<=b+6;i++){const y=Math.floor(i/12),q=i%12+1;
+            const r=calcPM(q,y),sac=(q===6||q===12)?sacInfo(y,q===6?1:2):null,prm=(q===1||q===2)&&S.basico>0?prmInfo(q,y):null,g=ganInfo(q,y);
+            const ag=sac?sac.neto:0,pr=prm?prm.neto:0,gan=g?g.ret:0;
+            o[ymK(y,q)]={sueldo:r2(r.neto),aguinaldo:r2(ag),premio:r2(pr),ganancias:r2(gan),ganancias_recibo:!!g&&!isNaN(g.real),total:r2(r.neto+ag+pr-gan)}}
+    }catch(e){}
+    return o}
 function cloudBanner(msg){
     let b=document.getElementById('cloudErr');
     if(!b){
@@ -1061,6 +1073,8 @@ if(CLOUD){
             cloudReady=true;
             const g=document.getElementById('cloudGate');if(g)g.remove();
             rC();
+            /* el panel lee settings.cobros: si cambió (pasó el mes, un recibo nuevo), se actualiza */
+            cloudGet().then(j=>{if(JSON.stringify(j.settings.cobros||{})!==JSON.stringify(cobrosPanel()))cloudPut()});
         }).catch(err=>{
             cloudReady=false;
             cloudGate(String(err&&err.message)==='401'
