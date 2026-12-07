@@ -298,7 +298,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
     <header class="app-header">
         <div class="header-row">
             <div>
-                <h1><span class="sp">SP</span><span class="acman">ACMAN</span><span class="app-version">v. 1.7.27</span></h1>
+                <h1><span class="sp">SP</span><span class="acman">ACMAN</span><span class="app-version">v. 1.7.28</span></h1>
                 <div class="header-subtitle">Control horario</div>
             </div>
             <button class="gear-btn" onclick="openSt()">⚙</button>
@@ -450,10 +450,17 @@ function cruza(e){const a=e&&e.entrada,b=e&&e.salida;return !!(a&&b&&b<a&&b!=='0
 /* Los cruces cuentan desde esta fecha: el saldo anterior ya estaba ajustado a mano
    con la regla vieja y contarlos otra vez lo inflaba. */
 const CRUCE_DESDE='2026-10-15';
-function cpGanados(){const o=[];
-    for(const k in D){const e=D[k];if(!trabajado(e))continue;
-        if(domFer(k))o.push(k);
-        else if(k>=CRUCE_DESDE&&cruza(e)&&domFer(kSig(k)))o.push(k)}
+/* Uno por día calendario: si un turno que cruza la medianoche ya ganó el
+   compensatorio de ese domingo/feriado (ej. lunes 18-06 hacia martes feriado),
+   otro turno que entra ese mismo día (martes 18 hs) no gana otro. Se recorren
+   los turnos en orden y cada uno toma el primer día domingo/feriado libre que
+   toca: el de entrada y, si cruza, el siguiente. */
+function cpGanados(){const o=[],usado={};
+    for(const k of Object.keys(D).sort()){const e=D[k];if(!trabajado(e))continue;
+        const dias=[];if(domFer(k))dias.push(k);
+        if(k>=CRUCE_DESDE&&cruza(e)){const n=kSig(k);if(domFer(n))dias.push(n)}
+        const dia=dias.find(x=>!usado[x]);
+        if(dia){usado[dia]=1;o.push(k)}}
     return o}
 function cpC(hasta){let tom=0;
     for(const k in D){if(hasta&&k>hasta)continue;const e=D[k];if(e&&e.tipo==='comp')tom++}
